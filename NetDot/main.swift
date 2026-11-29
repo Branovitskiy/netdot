@@ -38,8 +38,7 @@ final class NetDot: NSObject, NSApplicationDelegate {
         statusItem.button?.target = self
         statusItem.button?.action = #selector(handleClick)
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        statusItem.length = NSStatusItem.variableLength
-        statusItem.button?.imagePosition = .imageLeading
+        statusItem.button?.imagePosition = .imageOnly
         statusItem.button?.addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
             owner: self, userInfo: nil))
@@ -185,10 +184,18 @@ final class NetDot: NSObject, NSApplicationDelegate {
         note(line)
     }
 
+    // One probe at a time, always on the same queue. Probes are slow when the
+    // network is broken; two of them overlapping wrote the same strings from
+    // two threads and crashed the app (29.11, 02:05) — the icon vanished.
+    private let probeQueue = DispatchQueue(label: "netdot.probe", qos: .utility)
+    private var probing = false
+
     private func refresh() {
-        guard !busy else { return }
-        DispatchQueue.global(qos: .utility).async { [weak self] in
+        guard !busy, !probing else { return }
+        probing = true
+        probeQueue.async { [weak self] in
             guard let self else { return }
+            defer { DispatchQueue.main.async { self.probing = false } }
             let (next, text) = self.probe()
             self.journal(next, text)
             let happStuck = next == .dead && self.tunnelRoute() && self.happIsUp()
@@ -267,8 +274,9 @@ final class NetDot: NSObject, NSApplicationDelegate {
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? "on"
         look = currentLook(next)
         statusItem.button?.image = icon(look, point: 15)
-        let word = lookWord(look)
-        statusItem.button?.title = word.isEmpty ? "" : " " + word
+        // Icon only: a word next to it ("жду тебя") did not fit a full menu
+        // bar, and macOS then hides the whole item. The word lives in the card.
+        statusItem.button?.title = ""
         statusItem.button?.toolTip = nil
         if popover?.isShown == true {
             popover?.contentViewController = hoverController()

@@ -19,5 +19,7 @@ identity="-"
 [[ -f "${identity_file}" ]] && identity="$(head -1 "${identity_file}")"
 codesign --force --sign "${identity}" --identifier local.branovitskiy.netdot "${app}"
 rm -rf "${tmp}"
-open "${app}"
+# Start through launchd when the agent is installed: it restarts the app if it
+# ever crashes. Plain "open" is the fallback.
+launchctl kickstart -k "gui/$(id -u)/local.branovitskiy.netdot" 2>/dev/null || open "${app}"
 echo "NetDot rebuilt and started"

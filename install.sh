@@ -36,10 +36,17 @@ cat > "${agent}" <<PLIST
   </array>
   <key>RunAtLoad</key>
   <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
 </dict>
 </plist>
 PLIST
 
+launchctl bootout "gui/$(id -u)/local.branovitskiy.netdot" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "${agent}"
 "${ks}/NetDot/build.sh"
 
 echo

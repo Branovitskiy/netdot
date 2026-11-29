@@ -55,6 +55,8 @@ the VPN up, is the address visible) and a legend of all five icons.
   servers change addresses.
 - **At boot** the shield is restored before login if it was on before the
   restart.
+- **If the app itself crashes**, launchd starts it again within seconds. The
+  shield does not depend on the app: it stays on either way.
 - **A hung VPN** (connected on paper, nothing loads) is stopped and started
   again, up to ten attempts. If that fails, the icon stays on "waiting for
   you" and the internet stays blocked.
