@@ -31,8 +31,6 @@ final class NetDot: NSObject, NSApplicationDelegate {
     private var stateFile: String {
         "\(home)/Library/Application Support/amnezia-manual-ks/internet-state"
     }
-    private var internetOn: String { "\(home)/bin/internet-on" }
-    private var internetOff: String { "\(home)/bin/internet-off" }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem.button?.target = self
@@ -535,11 +533,26 @@ final class NetDot: NSObject, NSApplicationDelegate {
         hint.isEnabled = false
         menu.addItem(hint)
         menu.addItem(.separator())
-        menu.addItem(item("Включить интернет", #selector(onAction)))
-        let onHint = NSMenuItem(title: "Снимет защиту: снова будет обычный IP", action: nil, keyEquivalent: "")
-        onHint.isEnabled = false
-        menu.addItem(onHint)
-        menu.addItem(item("Выключить интернет", #selector(offAction)))
+        // Three modes, exactly one is current: it carries the check mark and
+        // cannot be clicked. The old "Включить / Выключить интернет" pair was
+        // both active at once and did not say what each really did.
+        let header = NSMenuItem(title: "Режим защиты", action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+        let modes: [(String, String, String, Selector)] = [
+            ("shield", "Только через VPN", "Без VPN интернета нет, адрес скрыт", #selector(shieldAction)),
+            ("on", "Без защиты", "Интернет идёт и мимо VPN, адрес виден", #selector(onAction)),
+            ("off", "Интернет выключен совсем", "Не работает ничего, даже через VPN", #selector(offAction)),
+        ]
+        let current = (shieldMark == "shield" || shieldMark == "off") ? shieldMark : "on"
+        for (mark, name, about, action) in modes {
+            let entry = NSMenuItem(title: name, action: mark == current ? nil : action, keyEquivalent: "")
+            entry.target = self
+            entry.state = mark == current ? .on : .off
+            entry.isEnabled = mark != current
+            entry.subtitle = mark == current ? "Включён сейчас. " + about : about
+            menu.addItem(entry)
+        }
         menu.addItem(.separator())
         menu.addItem(item("Выйти из точки", #selector(quitAction)))
         statusItem.menu = menu
@@ -561,8 +574,35 @@ final class NetDot: NSObject, NSApplicationDelegate {
     @objc private func reconnectAction() { reconnectRedShield() }
     @objc private func reconnectHappAction() { reconnectHapp() }
     @objc private func reconnectAmneziaAction() { reconnectAmnezia() }
-    @objc private func onAction() { runScript(internetOn, title: "Включаю интернет…") }
-    @objc private func offAction() { runScript(internetOff, title: "Выключаю интернет…") }
+    @objc private func shieldAction() { runMode("shield", title: "Включаю защиту…") }
+    @objc private func offAction() { runMode("off", title: "Выключаю интернет совсем…") }
+    @objc private func onAction() {
+        // The only action that shows the real IP: ask first.
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Снять защиту?"
+        alert.informativeText = "Интернет пойдёт и мимо VPN. Сайты увидят настоящий адрес, если VPN выключен или оборвётся. Защита сама не вернётся: её нужно будет включить в этом же меню."
+        alert.addButton(withTitle: "Отмена")
+        alert.addButton(withTitle: "Снять защиту")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        runMode("on", title: "Снимаю защиту…")
+    }
+
+    private func runMode(_ command: String, title: String) {
+        guard !busy else { return }
+        busy = true
+        apply(state, detail: title)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+            let code = self.privileged(command)
+            self.note("действие: режим «\(command)» из меню, код \(code)")
+            DispatchQueue.main.async {
+                self.busy = false
+                self.refresh()
+            }
+        }
+    }
     @objc private func quitAction() { NSApp.terminate(nil) }
 
     private func reconnectRedShield() {
@@ -761,21 +801,6 @@ final class NetDot: NSObject, NSApplicationDelegate {
         return first == "Connected"
     }
 
-    private func runScript(_ path: String, title: String) {
-        guard !busy else { return }
-        busy = true
-        apply(state, detail: title)
-        let command = path.hasSuffix("internet-off") ? "off" : "on"
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self else { return }
-            let code = self.privileged(command)
-            self.note("действие: команда «\(command)» из меню, код \(code)")
-            DispatchQueue.main.async {
-                self.busy = false
-                self.refresh()
-            }
-        }
-    }
 
     private func tunnelRoute() -> Bool {
         let route = run("/sbin/route", ["-n", "get", "1.1.1.1"])
