@@ -38,12 +38,28 @@ One rule: **green and orange mean hidden, red means visible.** Hovering the
 icon opens a card with three facts (is the internet past the VPN blocked, is
 the VPN up, is the address visible) and a legend of all five icons.
 
+## The menu
+
+Click the icon. Below the "Переподключить …" items there is a block with three
+modes. Exactly one is current: it has a check mark and cannot be clicked. The
+other two are named as actions.
+
+| Mode | What it does |
+|---|---|
+| Защита включена / Включить защиту | Internet only through the VPN. No VPN, no internet; the address stays hidden |
+| Защита выключена / Выключить защиту | Internet also goes past the VPN, the address is visible. Asks for confirmation |
+| Интернет перекрыт полностью / Перекрыть интернет полностью | Nothing works, not even through the VPN |
+
+NetDot never turns the shield off by itself. Only you do, from this menu.
+
 ## How it works
 
 - **Menu bar app** (`NetDot/main.swift`, single file, AppKit, no
   dependencies). Every 6 seconds it loads a real page through the tunnel. It
   can turn the shield on and restart the VPN; it never turns the shield off by
-  itself.
+  itself. On every check it also tries to get out past the VPN: if that works
+  while the shield is supposed to be on, the icon turns red and the rules are
+  applied again.
 - **Root helper** (`bin/install-netdot-helper`). Installed once. A launchd
   socket at `/var/run/netdot.sock` accepts exactly five words: `version`,
   `shield`, `refresh`, `on`, `off`. That is why the menu never asks for a

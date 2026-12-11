@@ -419,9 +419,9 @@ final class NetDot: NSObject, NSApplicationDelegate {
             box.frame = NSRect(origin: .zero, size: card.fittingSize)
             write(box, to: "\(dir)/card-\(name).png")
 
-            let word = lookWord(nextLook)
+            // The menu bar shows the icon alone, so do the pictures.
             let picture = NSImageView(image: icon(nextLook, point: 15))
-            let line = NSStackView(views: word.isEmpty ? [picture] : [picture, label(word, size: 13)])
+            let line = NSStackView(views: [picture])
             line.spacing = 4
             line.edgeInsets = NSEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
             line.frame = NSRect(origin: .zero, size: line.fittingSize)
