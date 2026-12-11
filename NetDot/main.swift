@@ -536,21 +536,26 @@ final class NetDot: NSObject, NSApplicationDelegate {
         // Three modes, exactly one is current: it carries the check mark and
         // cannot be clicked. The old "Включить / Выключить интернет" pair was
         // both active at once and did not say what each really did.
-        let header = NSMenuItem(title: "Режим защиты", action: nil, keyEquivalent: "")
+        let header = NSMenuItem(title: "Защита", action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
-        let modes: [(String, String, String, Selector)] = [
-            ("shield", "Только через VPN", "Без VPN интернета нет, адрес скрыт", #selector(shieldAction)),
-            ("on", "Без защиты", "Интернет идёт и мимо VPN, адрес виден", #selector(onAction)),
-            ("off", "Интернет выключен совсем", "Не работает ничего, даже через VPN", #selector(offAction)),
+        // The current mode is named as a state, the other two as actions.
+        let modes: [(String, String, String, String, Selector)] = [
+            ("shield", "Защита включена", "Включить защиту",
+             "Интернет только через VPN, адрес скрыт", #selector(shieldAction)),
+            ("on", "Защита выключена", "Выключить защиту",
+             "Интернет пойдёт и мимо VPN, адрес виден", #selector(onAction)),
+            ("off", "Интернет перекрыт полностью", "Перекрыть интернет полностью",
+             "Не работает ничего, даже через VPN", #selector(offAction)),
         ]
         let current = (shieldMark == "shield" || shieldMark == "off") ? shieldMark : "on"
-        for (mark, name, about, action) in modes {
-            let entry = NSMenuItem(title: name, action: mark == current ? nil : action, keyEquivalent: "")
+        for (mark, stateName, actionName, about, action) in modes {
+            let entry = NSMenuItem(title: mark == current ? stateName : actionName,
+                                   action: mark == current ? nil : action, keyEquivalent: "")
             entry.target = self
             entry.state = mark == current ? .on : .off
             entry.isEnabled = mark != current
-            entry.subtitle = mark == current ? "Включён сейчас. " + about : about
+            entry.subtitle = mark == current ? "Сейчас так. " + about : about
             menu.addItem(entry)
         }
         menu.addItem(.separator())
@@ -580,10 +585,10 @@ final class NetDot: NSObject, NSApplicationDelegate {
         // The only action that shows the real IP: ask first.
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Снять защиту?"
+        alert.messageText = "Выключить защиту?"
         alert.informativeText = "Интернет пойдёт и мимо VPN. Сайты увидят настоящий адрес, если VPN выключен или оборвётся. Защита сама не вернётся: её нужно будет включить в этом же меню."
         alert.addButton(withTitle: "Отмена")
-        alert.addButton(withTitle: "Снять защиту")
+        alert.addButton(withTitle: "Выключить защиту")
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertSecondButtonReturn else { return }
         runMode("on", title: "Снимаю защиту…")

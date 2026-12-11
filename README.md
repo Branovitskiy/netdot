@@ -100,7 +100,7 @@ firewall rules are. Read it first.
 
 1. Hover the icon. The card says what is wrong.
 2. Orange: turn the VPN on, or choose "Переподключить …".
-3. Need the internet without the VPN right now: choose the mode "Без защиты"
+3. Need the internet without the VPN right now: choose "Выключить защиту"
    in the menu and confirm. The icon turns red, your address is visible.
 4. From a terminal, as a last resort: `sudo ~/bin/internet-on`.
 
