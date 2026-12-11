@@ -149,12 +149,12 @@ final class NetDot: NSObject, NSApplicationDelegate {
             .split(separator: ":").last?.trimmingCharacters(in: .whitespaces) ?? "-"
         let address = firstLine(run("/usr/sbin/ipconfig", ["getifaddr", "en0"]))
         let key = "\(next.rawValue)|\(mark)|\(route)|\(address)"
-        let wrong = next != .alive
+        let wrong = next != .alive || barrierLeaks
         guard key != journalKey || wrong || Date().timeIntervalSince(journalAt) > 60 else { return }
         let changed = key != journalKey
         journalKey = key
         journalAt = Date()
-        var line = "состояние=\(next.rawValue) защита=\(mark) маршрут=\(route) en0=\(address) \(probeFacts)"
+        var line = "состояние=\(next.rawValue) защита=\(mark) мимо_vpn=\(barrierLeaks ? "ПРОХОДИТ" : "закрыто") маршрут=\(route) en0=\(address) \(probeFacts)"
         if changed || wrong {
             let router = firstLine(run("/usr/sbin/ipconfig", ["getoption", "en0", "router"]))
             let tunnels = run("/sbin/ifconfig", ["-l"]).split(whereSeparator: { $0 == " " || $0 == "\n" }).filter { $0.hasPrefix("utun") }
@@ -225,6 +225,22 @@ final class NetDot: NSObject, NSApplicationDelegate {
     private func probe() -> (NetState, String) {
         let mark = (try? String(contentsOfFile: stateFile, encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? "on"
+        let leaks = checkBarrier(mark)
+        if leaks != barrierLeaks {
+            note(leaks ? "ТРЕВОГА: защита числится включённой, но мимо VPN трафик проходит"
+                       : "защита снова держит: мимо VPN трафик не проходит")
+        }
+        barrierLeaks = leaks
+        if leaks {
+            // Put the rules back, at most once a minute, and say so honestly.
+            if Date().timeIntervalSince(lastReshield) > 60 {
+                lastReshield = Date()
+                let code = socketSend(mark == "off" ? "off" : "shield")
+                note("действие: защита не держит — включаю правила заново, код \(code)")
+            }
+            return (.vpnOff, "ЗАЩИТА НЕ РАБОТАЕТ: мимо VPN трафик проходит, настоящий адрес виден. "
+                + "Пробую включить правила заново. Если не уйдёт за минуту — смотри netdot.log.")
+        }
         let shielded = mark == "shield"
         if mark == "off" {
             return (.blocked, "Интернет выключен командой. Включить обратно — в меню точки.")
@@ -283,7 +299,24 @@ final class NetDot: NSObject, NSApplicationDelegate {
         }
     }
 
-    private var barrierClosed: Bool { shieldMark == "shield" || shieldMark == "off" }
+    // "Shield is on" used to be read from the state file alone. On 08.12 a
+    // broken config.env made every helper command fail, after the reboot of
+    // 10.12 no rules were loaded at all, and the icon still said "protected"
+    // while the real IP was open. Now the barrier is tested for real.
+    private var barrierLeaks = false
+    private var lastReshield = Date.distantPast
+    private var barrierClosed: Bool { (shieldMark == "shield" || shieldMark == "off") && !barrierLeaks }
+
+    // Try to reach a foreign address past the tunnel. 1.1.1.1:443 is not on
+    // the allowlist (only port 53 is), so with working rules this must fail.
+    private func checkBarrier(_ mark: String) -> Bool {
+        guard mark == "shield" || mark == "off" else { return false }
+        let code = runCode("/usr/bin/curl", ["-s", "-k", "-o", "/dev/null", "--interface", "en0",
+                                             "--connect-timeout", "2", "--max-time", "3", "https://1.1.1.1/"])
+        // 0 = got through. 7, 28 = blocked or no network. 45 = en0 is down.
+        return code == 0 || code == 35 || code == 52 || code == 56 || code == 60
+    }
+
 
     private func currentLook(_ s: NetState) -> Look {
         if busy { return .fixing }
@@ -295,6 +328,7 @@ final class NetDot: NSObject, NSApplicationDelegate {
         case .vpnOff: return .open
         }
     }
+
 
     private func lookSymbol(_ look: Look) -> (String, NSColor) {
         switch look {

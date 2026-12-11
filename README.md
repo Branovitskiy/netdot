@@ -117,6 +117,10 @@ firewall rules are. Read it first.
   the connect itself even when the server is dead.
 - **Two `pf` reloads at once** fail with "Resource busy", so helper commands
   are serialized with `lockf`.
+- **Never trust the state file.** A syntax error in `config.env` made every
+  helper command fail; after a reboot no rules were loaded, and the icon still
+  said "protected". The app now tests the barrier itself on every check, turns
+  red if anything gets past the VPN, and re-applies the rules.
 - **One `start` is not enough.** Right after a network change macOS answers
   "No network available" and drops the request.
 
