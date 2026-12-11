@@ -121,6 +121,9 @@ firewall rules are. Read it first.
   helper command fail; after a reboot no rules were loaded, and the icon still
   said "protected". The app now tests the barrier itself on every check, turns
   red if anything gets past the VPN, and re-applies the rules.
+- **A broken config must not switch the shield off.** The helper checks
+  `config.env` in a separate shell; if it does not load, the last copy that
+  worked is used and the helper log says so.
 - **One `start` is not enough.** Right after a network change macOS answers
   "No network available" and drops the request.
 

@@ -17,7 +17,27 @@ PF_CONF_DIR="${KS_DIR}"
 
 # shellcheck disable=SC1091
 export HOME="${USER_HOME}"
-source "${KS_DIR}/config.env"
+# The config is edited by hand and by scripts. On 08.12 one bad line in it
+# made every command here fail, and after a reboot no rules were loaded at
+# all: the real IP was open. So: check the file in a separate shell first; if
+# it is broken, use the last copy that worked and say so loudly.
+CONFIG_FILE="${KS_DIR}/config.env"
+CONFIG_GOOD="/Library/Application Support/NetDot/config.good.env"
+config_loads() {
+  /bin/bash -c 'set -euo pipefail; source "$1"; [[ -n "${PF_ANCHOR:-}" ]]; : "${#DNS_ALLOW[@]}" "${#OFFICE_ALLOW_CIDRS[@]}"' _ "$1" >/dev/null 2>&1
+}
+if config_loads "${CONFIG_FILE}"; then
+  source "${CONFIG_FILE}"
+  if [[ "${EUID}" -eq 0 && -d "$(dirname "${CONFIG_GOOD}")" ]]; then
+    cp "${CONFIG_FILE}" "${CONFIG_GOOD}.new" && mv "${CONFIG_GOOD}.new" "${CONFIG_GOOD}"
+  fi
+elif [[ -f "${CONFIG_GOOD}" ]] && config_loads "${CONFIG_GOOD}"; then
+  echo "$(date '+%F %T') config.env is BROKEN (check: bash -n config.env) - using the last good copy" >&2
+  source "${CONFIG_GOOD}"
+else
+  echo "$(date '+%F %T') config.env is BROKEN and there is no good copy" >&2
+  exit 1
+fi
 # PF_CONF_DIR in config may expand with wrong HOME under sudo — force user path
 PF_CONF_DIR="${KS_DIR}"
 

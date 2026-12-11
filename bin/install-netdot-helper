@@ -77,7 +77,7 @@ root="/Library/Application Support/NetDot"
 # and a failed shield made "Переподключить Happ" give up.
 lock="/var/run/netdot.lock"
 case "${cmd}" in
-  version) echo 5 ;;
+  version) echo 6 ;;
   shield) /usr/bin/lockf -k -t 60 "${lock}" "${root}/internet-shield" ;;
   refresh) /usr/bin/lockf -k -t 2 "${lock}" "${root}/internet-refresh" ;;
   on) /usr/bin/lockf -k -t 60 "${lock}" "${root}/internet-on" ;;

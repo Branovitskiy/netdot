@@ -822,7 +822,7 @@ final class NetDot: NSObject, NSApplicationDelegate {
     }
 
     private func helperIsCurrent() -> Bool {
-        socketSend("version") == 0 && lastSocketText.contains("5")
+        socketSend("version") == 0 && lastSocketText.contains("6")
     }
 
     private func socketSend(_ command: String) -> Int32 {
